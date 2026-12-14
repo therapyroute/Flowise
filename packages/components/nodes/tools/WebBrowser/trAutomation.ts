@@ -10,6 +10,7 @@
  *
  * Same rule as Database Reads `trdb/site_http.py` (merge e2e744744):
  *  - the key comes from env TR_AUTOMATION_KEY; unset means no header at all;
+ *  - https only: never sent over plain http, where it would travel in cleartext;
  *  - the host check fails closed (userinfo, backslash, whitespace, control
  *    characters, non-http(s) schemes, trailing-dot hosts are never ours);
  *  - the decision is made per request hop. Native fetch follows redirects
@@ -54,9 +55,13 @@ export function isOurHost(url: unknown): boolean {
     return host === OUR_DOMAIN || host.endsWith('.' + OUR_DOMAIN)
 }
 
-/** `{ 'x-tr-automation': key }` when a key is given AND the URL is ours, else `{}`. */
+/**
+ * `{ 'x-tr-automation': key }` when a key is given AND the URL is ours AND it is https, else `{}`.
+ * Never over plain http: the key would cross the network in cleartext. An http URL of ours
+ * redirects to https, and that hop gets the key.
+ */
 export function automationHeaderFor(url: string, key: string | undefined = automationKey()): Record<string, string> {
-    return key && isOurHost(url) ? { [KEY_HEADER]: key } : {}
+    return key && isOurHost(url) && /^https:\/\//i.test(url) ? { [KEY_HEADER]: key } : {}
 }
 
 function withoutKey(headers: Record<string, string>): Record<string, string> {

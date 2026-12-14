@@ -76,6 +76,9 @@ describe('automationHeaderFor', () => {
     it('sends nothing when the key is unset', () => {
         expect(automationHeaderFor('https://www.therapyroute.com/', undefined)).toEqual({})
     })
+    it('sends nothing over plain http, even to our host', () => {
+        expect(automationHeaderFor('http://www.therapyroute.com/', KEY)).toEqual({})
+    })
 })
 
 describe('fetchGuarded', () => {
@@ -106,7 +109,7 @@ describe('fetchGuarded', () => {
         expect(Object.keys(calls[0].headers).map((h) => h.toLowerCase())).not.toContain(KEY_HEADER)
     })
 
-    it('decides per redirect hop: ours, ours, then off-site gets no key', async () => {
+    it('decides per redirect hop: ours over http no key, ours over https key, off-site no key', async () => {
         const { impl, calls } = fakeFetch({
             'http://therapyroute.com/x': { status: 301, location: 'https://www.therapyroute.com/x' },
             'https://www.therapyroute.com/x': { status: 302, location: 'https://example.com/landing' },
@@ -115,7 +118,7 @@ describe('fetchGuarded', () => {
         const res = await fetchGuarded('http://therapyroute.com/x', {}, impl, KEY)
         expect(res.status).toBe(200)
         expect(calls.map((c) => c.url)).toEqual(['http://therapyroute.com/x', 'https://www.therapyroute.com/x', 'https://example.com/landing'])
-        expect(calls[0].headers[KEY_HEADER]).toBe(KEY)
+        expect(calls[0].headers[KEY_HEADER]).toBeUndefined()
         expect(calls[1].headers[KEY_HEADER]).toBe(KEY)
         expect(calls[2].headers[KEY_HEADER]).toBeUndefined()
         expect(calls[2].headers.Host).toBe('example.com')
